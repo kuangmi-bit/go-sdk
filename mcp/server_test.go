@@ -1451,3 +1451,41 @@ func TestServerSessionHandle_RejectsRemovedMethodsOnNewProtocol(t *testing.T) {
 		})
 	}
 }
+
+// TestServerSessionHandle_NullIDWithNewProtocol ensures the server does not
+// panic when it receives a malformed request with `id: null` and per-request
+// _meta fields. The JSON-RPC 2.0 spec treats `id: null` as a notification
+// (Request.IsCall() returns false), which causes validateRequestMeta to
+// short-circuit with initializeParams=nil while still setting
+// usesNewProtocol=true. The server must handle this gracefully without a nil
+// pointer dereference.
+func TestServerSessionHandle_NullIDWithNewProtocol(t *testing.T) {
+	ss := &ServerSession{server: NewServer(testImpl, nil)}
+	// id: null with per-request _meta triggers the notification path in
+	// validateRequestMeta (initializeParams=nil, usesNewProtocol=true).
+	nullID, err := jsonrpc.MakeID(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := &jsonrpc.Request{
+		ID:     nullID,
+		Method: methodComplete,
+		Params: mustMarshal(map[string]any{
+			"_meta": map[string]any{
+				MetaKeyProtocolVersion:    protocolVersion20260728,
+				MetaKeyClientInfo:         map[string]any{"name": "repro", "version": "0.1.0"},
+				MetaKeyClientCapabilities: map[string]any{},
+			},
+			"ref": map[string]any{
+				"type": "ref/prompt",
+				"name": "test",
+			},
+			"argument": map[string]any{
+				"name":  "arg",
+				"value": "x",
+			},
+		}),
+	}
+	// The call must not panic.
+	_, _ = ss.handle(context.Background(), req)
+}
