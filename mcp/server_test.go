@@ -1451,3 +1451,40 @@ func TestServerSessionHandle_RejectsRemovedMethodsOnNewProtocol(t *testing.T) {
 		})
 	}
 }
+
+// TestServerSessionHandle_SubscriptionsListen_MissingNotifications verifies
+// that a subscriptions/listen request without the required 'notifications'
+// field is rejected with an InvalidParams error (-32602).
+func TestServerSessionHandle_SubscriptionsListen_MissingNotifications(t *testing.T) {
+	ss := &ServerSession{server: NewServer(testImpl, nil)}
+	id, err := jsonrpc.MakeID("test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := &jsonrpc.Request{
+		ID:     id,
+		Method: methodSubscriptionsListen,
+		// params contains _meta but deliberately omits 'notifications'
+		Params: mustMarshal(map[string]any{
+			"_meta": map[string]any{
+				MetaKeyProtocolVersion:    protocolVersion20260728,
+				MetaKeyClientInfo:         map[string]any{"name": "test", "version": "1"},
+				MetaKeyClientCapabilities: map[string]any{},
+			},
+		}),
+	}
+	_, err = ss.handle(context.Background(), req)
+	if err == nil {
+		t.Fatal("expected error for missing 'notifications', got nil")
+	}
+	var jerr *jsonrpc.Error
+	if !errors.As(err, &jerr) {
+		t.Fatalf("error type = %T, want *jsonrpc.Error so the wire returns the right code", err)
+	}
+	if jerr.Code != jsonrpc.CodeInvalidParams {
+		t.Errorf("error code = %d, want %d (CodeInvalidParams = -32602)", jerr.Code, jsonrpc.CodeInvalidParams)
+	}
+	if !strings.Contains(jerr.Message, "notifications") {
+		t.Errorf("error message %q does not mention 'notifications'", jerr.Message)
+	}
+}

@@ -331,18 +331,20 @@ func (c *Client) Connect(ctx context.Context, t Transport, opts *ClientSessionOp
 					hc.sessionUpdated(cs.state)
 				}
 				subscribeParams := &SubscriptionsListenParams{}
+				notifications := &NotificationSubscriptions{}
 				if c.opts.ToolListChangedHandler != nil {
-					subscribeParams.Notifications.ToolsListChanged = true
+					notifications.ToolsListChanged = true
 				}
 				if c.opts.PromptListChangedHandler != nil {
-					subscribeParams.Notifications.PromptsListChanged = true
+					notifications.PromptsListChanged = true
 				}
 				if c.opts.ResourceListChangedHandler != nil {
-					subscribeParams.Notifications.ResourcesListChanged = true
+					notifications.ResourcesListChanged = true
 				}
-				if subscribeParams.Notifications.ToolsListChanged ||
-					subscribeParams.Notifications.PromptsListChanged ||
-					subscribeParams.Notifications.ResourcesListChanged {
+				if notifications.ToolsListChanged ||
+					notifications.PromptsListChanged ||
+					notifications.ResourcesListChanged {
+					subscribeParams.Notifications = notifications
 					// ClientSession.Close cancels the listenCtx context to send notifications/cancelled.
 					listenCtx, cancelListen := context.WithCancel(context.Background())
 					cs.listenCancel = cancelListen
@@ -1393,7 +1395,7 @@ func (cs *ClientSession) Subscribe(ctx context.Context, params *SubscribeParams)
 	}
 
 	return cs.subscriptionsListen(listenCtx, &SubscriptionsListenParams{
-		Notifications: NotificationSubscriptions{
+		Notifications: &NotificationSubscriptions{
 			ResourceSubscriptions: []string{uri},
 		},
 	})

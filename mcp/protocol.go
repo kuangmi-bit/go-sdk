@@ -2062,8 +2062,9 @@ type SubscriptionsListenParams struct {
 	// Meta carries the per-request `_meta` triple.
 	Meta `json:"_meta,omitempty"`
 	// Notifications declares which notification types the client wants to
-	// receive on this stream.
-	Notifications NotificationSubscriptions `json:"notifications"`
+	// receive on this stream. This field is required; a request that omits
+	// it must be rejected with InvalidParams (-32602).
+	Notifications *NotificationSubscriptions `json:"notifications"`
 }
 
 func (x *SubscriptionsListenParams) isParams()   {}

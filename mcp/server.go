@@ -1168,8 +1168,14 @@ func (s *Server) subscriptionsListen(ctx context.Context, req *SubscriptionsList
 	if !ok || !requestID.IsValid() {
 		return nil, fmt.Errorf("%w: subscriptions/listen requires a request ID", jsonrpc2.ErrInvalidRequest)
 	}
+	if req.Params.Notifications == nil {
+		return nil, &jsonrpc.Error{
+			Code:    jsonrpc.CodeInvalidParams,
+			Message: "missing required field 'notifications'",
+		}
+	}
 
-	allowed := s.allowedSubscriptions(req.Params.Notifications)
+	allowed := s.allowedSubscriptions(*req.Params.Notifications)
 	s.mu.Lock()
 	if allowed.ToolsListChanged {
 		s.toolChangeSubscriptions[req.Session] = requestID
